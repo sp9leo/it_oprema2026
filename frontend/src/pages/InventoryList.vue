@@ -37,20 +37,55 @@
       </div>
     </div>
 
-    <div v-if="checks.loading.value" class="text-gray-500">Loading...</div>
+    <div class="rounded-lg border bg-white overflow-hidden">
+      <div class="px-4 py-3 border-b flex flex-col sm:flex-row gap-3">
+        <input
+          v-model="search"
+          placeholder="Search by title..."
+          class="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+        <select
+          v-model="statusFilter"
+          class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+        >
+          <option value="">All Statuses</option>
+          <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
+        </select>
+      </div>
 
-    <div v-else-if="checks.data.value?.length" class="rounded-lg border bg-white overflow-hidden">
-      <table class="w-full text-sm">
+      <div v-if="checks.loading.value" class="p-8 text-center text-gray-500">Loading...</div>
+
+      <table v-else-if="filteredChecks.length" class="w-full text-sm">
         <thead class="bg-gray-50 text-gray-600 text-left">
           <tr>
-            <th class="px-4 py-2 font-medium">Title</th>
-            <th class="px-4 py-2 font-medium">Date</th>
-            <th class="px-4 py-2 font-medium">Status</th>
-            <th class="px-4 py-2 font-medium">Progress</th>
+            <th class="px-4 py-2 font-medium">
+              <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('title')">
+                Title
+                <span class="text-xs text-gray-400">{{ sortIndicator('title') }}</span>
+              </button>
+            </th>
+            <th class="px-4 py-2 font-medium">
+              <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('date')">
+                Date
+                <span class="text-xs text-gray-400">{{ sortIndicator('date') }}</span>
+              </button>
+            </th>
+            <th class="px-4 py-2 font-medium">
+              <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('status')">
+                Status
+                <span class="text-xs text-gray-400">{{ sortIndicator('status') }}</span>
+              </button>
+            </th>
+            <th class="px-4 py-2 font-medium">
+              <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('progress')">
+                Progress
+                <span class="text-xs text-gray-400">{{ sortIndicator('progress') }}</span>
+              </button>
+            </th>
           </tr>
         </thead>
         <tbody class="divide-y">
-          <tr v-for="c in checks.data.value" :key="c.name" class="hover:bg-gray-50 cursor-pointer" @click="router.push({ name: 'InventoryDetail', params: { id: c.name } })">
+          <tr v-for="c in filteredChecks" :key="c.name" class="hover:bg-gray-50 cursor-pointer" @click="router.push({ name: 'InventoryDetail', params: { id: c.name } })">
             <td class="px-4 py-2.5 font-medium">{{ c.title }}</td>
             <td class="px-4 py-2.5">{{ c.date }}</td>
             <td class="px-4 py-2.5">
@@ -60,25 +95,94 @@
           </tr>
         </tbody>
       </table>
-    </div>
 
-    <div v-else class="text-gray-500">No inventory checks yet.</div>
+      <div v-else class="p-8 text-center text-gray-500">
+        {{ checks.data.value?.length ? 'No inventory checks match your filters.' : 'No inventory checks yet.' }}
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFetch, apiPost } from '@/composables/api'
+
+type SortKey = 'title' | 'date' | 'status' | 'progress'
+type SortDir = 'asc' | 'desc'
 
 const router = useRouter()
 const showForm = ref(false)
 const creating = ref(false)
 const form = reactive({ title: '', date: new Date().toISOString().slice(0, 10), device_group: '', location: '' })
 
+const search = ref('')
+const statusFilter = ref('')
+const sortKey = ref<SortKey>('date')
+const sortDir = ref<SortDir>('desc')
+
+const statusOptions = ['Draft', 'In Progress', 'Completed']
+
 const checks = useFetch<any[]>('/api/method/it_oprema2026.api.frontend.get_inventory_checks')
 const groups = useFetch<any[]>('/api/method/it_oprema2026.api.frontend.get_device_groups')
 const locations = useFetch<any[]>('/api/method/it_oprema2026.api.frontend.get_locations')
+
+function progressValue(c: any): number {
+  const total = Number(c.total_devices) || 0
+  if (!total) return 0
+  return (Number(c.checked_devices) || 0) / total
+}
+
+const filteredChecks = computed(() => {
+  const rows = (checks.data.value || []).filter((c: any) => {
+    const q = search.value.trim().toLowerCase()
+    const matchesSearch =
+      !q ||
+      (c.title || '').toLowerCase().includes(q) ||
+      (c.name || '').toLowerCase().includes(q)
+    const matchesStatus = !statusFilter.value || c.status === statusFilter.value
+    return matchesSearch && matchesStatus
+  })
+
+  rows.sort((a: any, b: any) => {
+    let av: string | number = ''
+    let bv: string | number = ''
+
+    if (sortKey.value === 'title') {
+      av = (a.title || '').toLowerCase()
+      bv = (b.title || '').toLowerCase()
+    } else if (sortKey.value === 'date') {
+      av = a.date || ''
+      bv = b.date || ''
+    } else if (sortKey.value === 'status') {
+      av = (a.status || '').toLowerCase()
+      bv = (b.status || '').toLowerCase()
+    } else {
+      av = progressValue(a)
+      bv = progressValue(b)
+    }
+
+    if (av < bv) return sortDir.value === 'asc' ? -1 : 1
+    if (av > bv) return sortDir.value === 'asc' ? 1 : -1
+    return 0
+  })
+
+  return rows
+})
+
+function toggleSort(key: SortKey) {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = key
+    sortDir.value = key === 'date' ? 'desc' : 'asc'
+  }
+}
+
+function sortIndicator(key: SortKey): string {
+  if (sortKey.value !== key) return '↕'
+  return sortDir.value === 'asc' ? '▲' : '▼'
+}
 
 async function createCheck() {
   creating.value = true
