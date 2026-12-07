@@ -19,16 +19,32 @@
         </div>
       </div>
 
-      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="mb-4 flex flex-col gap-3">
         <div class="flex flex-wrap gap-3 text-sm items-center">
-          <span class="text-gray-500">Filter:</span>
+          <span class="text-gray-500">Status:</span>
           <button v-for="f in filterOptions" :key="f.value" class="px-2 py-1 rounded-full text-xs border" :class="filter === f.value ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'" @click="filter = f.value">{{ f.label }}</button>
         </div>
-        <input
-          v-model="search"
-          placeholder="Search devices..."
-          class="w-full sm:w-72 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-        />
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            v-model="search"
+            placeholder="Search devices..."
+            class="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+          <select
+            v-model="groupFilter"
+            class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+          >
+            <option value="">All Groups</option>
+            <option v-for="g in groupOptions" :key="g" :value="g">{{ g }}</option>
+          </select>
+          <select
+            v-model="locationFilter"
+            class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+          >
+            <option value="">All Locations</option>
+            <option v-for="l in locationOptions" :key="l" :value="l">{{ l }}</option>
+          </select>
+        </div>
       </div>
 
       <div class="mb-4 text-sm text-gray-600">
@@ -138,6 +154,8 @@ const router = useRouter()
 const hostname = window.location.hostname
 const filter = ref('all')
 const search = ref('')
+const groupFilter = ref('')
+const locationFilter = ref('')
 const sortKey = ref<SortKey>('device')
 const sortDir = ref<SortDir>('asc')
 
@@ -157,15 +175,25 @@ const isCompleted = computed(() => check.data.value?.status === 'Completed')
 
 const items = computed(() => check.data.value?.items || [])
 
+const groupOptions = computed(() => {
+  return [...new Set<string>(items.value.map((i: any) => i.device_group).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+})
+
+const locationOptions = computed(() => {
+  return [...new Set<string>(items.value.map((i: any) => i.location).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+})
+
 const filteredItems = computed(() => {
   const q = search.value.trim().toLowerCase()
   const rows = items.value.filter((i: any) => {
-    const matchesFilter =
+    const matchesStatus =
       filter.value === 'all' ||
       (filter.value === 'pending' && i.check_status === 'Pending') ||
       (filter.value === 'checked' && i.check_status !== 'Pending') ||
       i.check_status === filter.value
-    if (!matchesFilter) return false
+    if (!matchesStatus) return false
+    if (groupFilter.value && i.device_group !== groupFilter.value) return false
+    if (locationFilter.value && i.location !== locationFilter.value) return false
     if (!q) return true
     const haystack = [
       i.device,
