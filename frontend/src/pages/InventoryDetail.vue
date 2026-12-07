@@ -19,9 +19,16 @@
         </div>
       </div>
 
-      <div class="mb-4 flex flex-wrap gap-3 text-sm">
-        <span class="text-gray-500">Filter:</span>
-        <button v-for="f in filterOptions" :key="f.value" class="px-2 py-1 rounded-full text-xs border" :class="filter === f.value ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'" @click="filter = f.value">{{ f.label }}</button>
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap gap-3 text-sm items-center">
+          <span class="text-gray-500">Filter:</span>
+          <button v-for="f in filterOptions" :key="f.value" class="px-2 py-1 rounded-full text-xs border" :class="filter === f.value ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'" @click="filter = f.value">{{ f.label }}</button>
+        </div>
+        <input
+          v-model="search"
+          placeholder="Search devices..."
+          class="w-full sm:w-72 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
       </div>
 
       <div class="mb-4 text-sm text-gray-600">
@@ -34,11 +41,36 @@
           <thead class="bg-gray-50 text-gray-600 text-left">
             <tr>
               <th class="px-3 py-2 font-medium w-12">#</th>
-              <th class="px-3 py-2 font-medium">Device</th>
-              <th class="px-3 py-2 font-medium">Inventory Code</th>
-              <th class="px-3 py-2 font-medium">Group</th>
-              <th class="px-3 py-2 font-medium">Location</th>
-              <th class="px-3 py-2 font-medium">Status</th>
+              <th class="px-3 py-2 font-medium">
+                <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('device')">
+                  Device
+                  <span class="text-xs text-gray-400">{{ sortIndicator('device') }}</span>
+                </button>
+              </th>
+              <th class="px-3 py-2 font-medium">
+                <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('inventory_code')">
+                  Inventory Code
+                  <span class="text-xs text-gray-400">{{ sortIndicator('inventory_code') }}</span>
+                </button>
+              </th>
+              <th class="px-3 py-2 font-medium">
+                <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('group')">
+                  Group
+                  <span class="text-xs text-gray-400">{{ sortIndicator('group') }}</span>
+                </button>
+              </th>
+              <th class="px-3 py-2 font-medium">
+                <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('location')">
+                  Location
+                  <span class="text-xs text-gray-400">{{ sortIndicator('location') }}</span>
+                </button>
+              </th>
+              <th class="px-3 py-2 font-medium">
+                <button class="inline-flex items-center gap-1 hover:text-gray-900" @click="toggleSort('status')">
+                  Status
+                  <span class="text-xs text-gray-400">{{ sortIndicator('status') }}</span>
+                </button>
+              </th>
               <th class="px-3 py-2 font-medium">Notes</th>
             </tr>
           </thead>
@@ -94,14 +126,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useFetch, apiPost } from '@/composables/api'
+
+type SortKey = 'device' | 'inventory_code' | 'group' | 'location' | 'status'
+type SortDir = 'asc' | 'desc'
 
 const route = useRoute()
 const router = useRouter()
 const hostname = window.location.hostname
 const filter = ref('all')
+const search = ref('')
+const sortKey = ref<SortKey>('device')
+const sortDir = ref<SortDir>('asc')
 
 const check = useFetch<any>('/api/method/it_oprema2026.api.frontend.get_inventory_check_detail', { name: route.params.id as string })
 
@@ -120,14 +158,72 @@ const isCompleted = computed(() => check.data.value?.status === 'Completed')
 const items = computed(() => check.data.value?.items || [])
 
 const filteredItems = computed(() => {
-  const all = items.value
-  if (filter.value === 'all') return all
-  if (filter.value === 'pending') return all.filter((i: any) => i.check_status === 'Pending')
-  if (filter.value === 'checked') return all.filter((i: any) => i.check_status !== 'Pending')
-  return all.filter((i: any) => i.check_status === filter.value)
+  const q = search.value.trim().toLowerCase()
+  const rows = items.value.filter((i: any) => {
+    const matchesFilter =
+      filter.value === 'all' ||
+      (filter.value === 'pending' && i.check_status === 'Pending') ||
+      (filter.value === 'checked' && i.check_status !== 'Pending') ||
+      i.check_status === filter.value
+    if (!matchesFilter) return false
+    if (!q) return true
+    const haystack = [
+      i.device,
+      i.device_name,
+      i.device_inventory_code,
+      i.device_group,
+      i.location,
+      i.check_status,
+      i.notes,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return haystack.includes(q)
+  })
+
+  rows.sort((a: any, b: any) => {
+    let av = ''
+    let bv = ''
+    if (sortKey.value === 'device') {
+      av = (a.device_name || a.device || '').toLowerCase()
+      bv = (b.device_name || b.device || '').toLowerCase()
+    } else if (sortKey.value === 'inventory_code') {
+      av = (a.device_inventory_code || '').toLowerCase()
+      bv = (b.device_inventory_code || '').toLowerCase()
+    } else if (sortKey.value === 'group') {
+      av = (a.device_group || '').toLowerCase()
+      bv = (b.device_group || '').toLowerCase()
+    } else if (sortKey.value === 'location') {
+      av = (a.location || '').toLowerCase()
+      bv = (b.location || '').toLowerCase()
+    } else {
+      av = (a.check_status || '').toLowerCase()
+      bv = (b.check_status || '').toLowerCase()
+    }
+    if (av < bv) return sortDir.value === 'asc' ? -1 : 1
+    if (av > bv) return sortDir.value === 'asc' ? 1 : -1
+    return 0
+  })
+
+  return rows
 })
 
 const checkedCount = computed(() => items.value.filter((i: any) => i.check_status !== 'Pending').length)
+
+function toggleSort(key: SortKey) {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = key
+    sortDir.value = 'asc'
+  }
+}
+
+function sortIndicator(key: SortKey): string {
+  if (sortKey.value !== key) return '↕'
+  return sortDir.value === 'asc' ? '▲' : '▼'
+}
 
 async function updateItem(item: any) {
   await apiPost('/api/method/it_oprema2026.api.frontend.update_inventory_item', {
