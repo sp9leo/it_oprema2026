@@ -67,11 +67,18 @@ def get_device_public_info(name: str) -> dict:
         "device_manufacturer_model": device.device_manufacturer_model,
         "status": device.status,
         "location": device.location,
+        "location_details": getattr(device, "location_details", None),
+        "room": device.room,
         "is_computer": device.is_computer,
         "parent_device": device.parent_device,
     }
     display_rows = _enrich_location_display([{"location": device.location, "room": device.room}])
     result["location_display"] = display_rows[0]["location_display"]
+    if device.room:
+        room = frappe.db.get_value("Room", device.room, ["room_name", "floorplan"], as_dict=True)
+        if room:
+            result["room_name"] = room.room_name
+            result["floorplan"] = room.floorplan
     if device.is_computer:
         result["group_members"] = frappe.get_all(
             "Device Group Member",
@@ -135,8 +142,14 @@ def get_device_detail(name: str) -> dict:
             filters={"parent": name},
             fields=["device", "role", "attached_on", "notes"],
         )
+    device_dict = device.as_dict()
+    if device.room:
+        room = frappe.db.get_value("Room", device.room, ["room_name", "floorplan"], as_dict=True)
+        if room:
+            device_dict["room_name"] = room.room_name
+            device_dict["floorplan"] = room.floorplan
     result = {
-        "device": device.as_dict(),
+        "device": device_dict,
         "attachments": attachments,
         "group_members": group_members,
     }

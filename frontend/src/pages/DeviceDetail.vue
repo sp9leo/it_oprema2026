@@ -44,7 +44,8 @@
             <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">ID</dt><dd>{{ detail.data.value.device.device_id }}</dd></div>
             <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Group</dt><dd>{{ detail.data.value.device.device_group }}</dd></div>
             <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Serial</dt><dd>{{ detail.data.value.device.device_serial || '-' }}</dd></div>
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Location</dt><dd>{{ detail.data.value.device.location_display || detail.data.value.device.location || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Location</dt><dd>{{ detail.data.value.device.location_details || detail.data.value.device.location_display || detail.data.value.device.location || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Room</dt><dd>{{ roomLabel }}</dd></div>
             <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Company</dt><dd>{{ detail.data.value.device.company || '-' }}</dd></div>
             <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Group Leader</dt><dd>
               <span v-if="detail.data.value.device.is_computer" class="px-2 py-0.5 text-xs rounded-full bg-cyan-100 text-cyan-700">Yes</span>
@@ -232,6 +233,13 @@ const detail = useFetch<any>('/api/method/it_oprema2026.api.frontend.get_device_
 const locationLog = useFetch<any>('/api/method/it_oprema2026.api.frontend.get_device_location_log', { device: name.value })
 
 const inventoryHistory = useFetch<any[]>('/api/method/it_oprema2026.api.frontend.get_device_inventory_history', { device: name.value })
+
+const roomLabel = computed(() => {
+  const d = detail.data.value?.device
+  if (!d?.room) return '-'
+  const name = d.room_name || d.room
+  return d.floorplan ? `${name} (${d.floorplan})` : name
+})
 
 const photos = computed(() => (detail.data.value?.attachments || []).filter((f: any) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.file_name)))
 const attachments = computed(() => (detail.data.value?.attachments || []).filter((f: any) => !/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.file_name)))

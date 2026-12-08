@@ -22,5 +22,8 @@ require_type_annotated_api_methods = True
 doc_events = {
     "Device": {
         "before_save": "it_oprema2026.overrides.device.before_save",
-    }
+    },
+    "Room": {
+        "before_save": "it_oprema2026.overrides.room.before_save",
+    },
 }

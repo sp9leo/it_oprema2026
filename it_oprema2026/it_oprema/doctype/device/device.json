@@ -23,8 +23,9 @@
     "device_group",
     "is_bookable",
     "status",
-     "location",
-     "company",
+    "location",
+    "location_details",
+    "company",
     "section_break_floorplan",
      "room",
      "column_break_floorplan",
@@ -295,6 +296,12 @@
     "search_index": 1
    },
    {
+    "fieldname": "location_details",
+    "fieldtype": "Data",
+    "label": "Lokacija (št. in naziv)",
+    "read_only": 1
+   },
+   {
     "fieldname": "section_break_floorplan",
     "fieldtype": "Section Break",
     "label": "Floorplan"
@@ -322,16 +329,19 @@
   {
    "fieldname": "device_manufacturer",
    "fieldtype": "Link",
+   "in_standard_filter": 1,
    "label": "Proizvajalec",
-   "options": "IT-Device Manufacturer"
+   "options": "IT-Manufacturer"
   },
   {
    "fieldname": "device_model",
-   "fieldtype": "Data",
-   "label": "Model"
+   "fieldtype": "Link",
+   "label": "Model",
+   "link_filters": "[[\"IT-Device Manufacturer\",\"manufacturer\",\"=\",\"eval:doc.device_manufacturer\"]]",
+   "options": "IT-Device Manufacturer"
   },
   {
-   "fetch_from": "device_manufacturer.manufacturer_part_no",
+   "fetch_from": "device_model.manufacturer_part_no",
    "fieldname": "device_manufacturer_model",
    "fieldtype": "Data",
    "label": "Model/oznaka proizvajalca",
@@ -371,7 +381,7 @@
      "link_fieldname": "device_link"
     }
    ],
- "modified": "2026-11-13 13:00:00.000000",
+ "modified": "2026-12-08 02:00:00.000000",
  "modified_by": "Administrator",
  "module": "IT_Oprema",
  "name": "Device",

@@ -2,12 +2,14 @@
  "actions": [],
  "allow_rename": 1,
  "autoname": "format:{floorplan}-{room_name}",
- "creation": "2026-07-17 00:00:00.000000",
+ "creation": "2026-07-17 00:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "room_name",
   "floorplan",
+  "location",
+  "location_details",
   "column_break_bounds",
   "bounds_top",
   "bounds_left",
@@ -30,6 +32,19 @@
    "label": "Floorplan",
    "options": "Floorplan",
    "reqd": 1
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Location",
+   "options": "Location"
+  },
+  {
+   "fieldname": "location_details",
+   "fieldtype": "Data",
+   "label": "Lokacija (\u0161t. in naziv)",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_bounds",
@@ -72,15 +87,19 @@
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
- "links": [{
-  "group": "Devices",
-  "link_doctype": "Device",
-  "link_fieldname": "room"
- }],
- "modified": "2026-07-17 00:00:00.000000",
+ "link_display_mode": "Search",
+ "links": [
+  {
+   "group": "Devices",
+   "link_doctype": "Device",
+   "link_fieldname": "room"
+  }
+ ],
+ "modified": "2026-12-08 12:53:47.204092",
  "modified_by": "Administrator",
  "module": "IT_Oprema",
  "name": "Room",
+ "naming_rule": "Expression (old style)",
  "owner": "Administrator",
  "permissions": [
   {
@@ -96,6 +115,7 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
