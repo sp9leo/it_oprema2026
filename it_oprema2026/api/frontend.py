@@ -210,6 +210,89 @@ def get_device_groups() -> list:
 
 
 @frappe.whitelist()
+def get_device_form_options() -> dict:
+    return {
+        "statuses": frappe.get_all(
+            "IT-Status",
+            fields=["name", "title"],
+            filters={"is_group": 0},
+            order_by="name asc",
+        ),
+        "groups": frappe.db.sql(
+            """
+            SELECT name, title AS device_group_name, is_group
+            FROM `tabDevice Group`
+            ORDER BY name ASC
+            """,
+            as_dict=True,
+        ),
+        "locations": frappe.get_all(
+            "Location",
+            fields=["name", "location_name", "location_number"],
+            order_by="location_name asc",
+        ),
+        "manufacturers": frappe.get_all(
+            "IT-Manufacturer",
+            fields=["name", "short_name", "full_name"],
+            order_by="name asc",
+        ),
+        "models": frappe.get_all(
+            "IT-Device Manufacturer",
+            fields=["name", "manufacturer", "manufacturer_part_no", "title"],
+            order_by="manufacturer asc, manufacturer_part_no asc",
+        ),
+        "companies": frappe.get_all(
+            "Enota",
+            fields=["name", "naziv"],
+            order_by="naziv asc",
+        ),
+        "rooms": frappe.get_all(
+            "Room",
+            fields=["name", "room_name", "floorplan", "location"],
+            order_by="room_name asc",
+        ),
+    }
+
+
+@frappe.whitelist()
+def update_device(
+    name: str,
+    device_inventory_code: str,
+    device_id: str | None = None,
+    device_name: str | None = None,
+    device_manufacturer: str | None = None,
+    device_model: str | None = None,
+    device_os: str | None = None,
+    device_serial: str | None = None,
+    device_group: str = "",
+    is_bookable: int | bool = 0,
+    status: str | None = None,
+    location: str | None = None,
+    company: str | None = None,
+    room: str | None = None,
+    is_computer: int | bool = 0,
+) -> dict:
+    doc = frappe.get_doc("Device", name)
+    doc.device_inventory_code = (device_inventory_code or "").strip()
+    doc.device_id = (device_id or "").strip() or None
+    doc.device_name = (device_name or "").strip() or None
+    doc.device_manufacturer = device_manufacturer or None
+    doc.device_model = device_model or None
+    doc.device_os = (device_os or "").strip() or None
+    doc.device_serial = (device_serial or "").strip() or None
+    if device_group:
+        doc.device_group = device_group
+    doc.is_bookable = 1 if str(is_bookable) in ("1", "true", "True") else 0
+    doc.status = status or None
+    doc.location = location or None
+    doc.company = company or None
+    doc.room = room or None
+    doc.is_computer = 1 if str(is_computer) in ("1", "true", "True") else 0
+    doc.save(ignore_permissions=True)
+    return {"ok": True, "name": doc.name}
+
+
+@frappe.whitelist()
 def get_doctype_list() -> list:
     tables = frappe.db.sql_list(
         "SELECT name FROM information_schema.tables WHERE table_name LIKE 'tab%' AND table_schema = DATABASE()"

@@ -1,8 +1,25 @@
-<template>
+﻿<template>
   <div>
     <div class="flex items-center gap-2 mb-4">
       <button class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50" @click="goBack">&larr; Back</button>
       <a :href="backendUrl" target="_blank" class="px-3 py-1.5 text-sm bg-gray-900 text-white rounded-lg hover:bg-gray-800">Edit in Desk</a>
+      <button
+        v-if="!editing"
+        class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50"
+        @click="startEdit"
+      >Edit</button>
+      <template v-else>
+        <button
+          class="px-3 py-1.5 text-sm bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
+          :disabled="saving"
+          @click="saveEdit"
+        >{{ saving ? 'Saving...' : 'Save' }}</button>
+        <button
+          class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50"
+          :disabled="saving"
+          @click="cancelEdit"
+        >Cancel</button>
+      </template>
       <button class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 ml-auto" @click="showQR = true">QR Code</button>
       <router-link :to="'/devices/' + name + '/audit'" class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">Audit Log</router-link>
     </div>
@@ -26,36 +43,134 @@
     <template v-else-if="detail.data.value">
       <div class="flex items-start justify-between mb-6">
         <div>
-          <h2 class="text-2xl font-semibold text-gray-800">{{ detail.data.value.device.device_name || detail.data.value.device.device_id }}</h2>
+          <h2 class="text-2xl font-semibold text-gray-800">{{ detail.data.value.device.device_name || detail.data.value.device.device_id || name }}</h2>
           <p class="text-gray-500 text-sm mt-1">Inventory Code: {{ detail.data.value.device.device_inventory_code }}</p>
         </div>
         <div class="flex items-center gap-2">
-          <span :class="statusBadge(detail.data.value.device.status)" class="px-2 py-1 text-xs rounded-full">{{ detail.data.value.device.status }}</span>
+          <span :class="statusBadge(detail.data.value.device.status)" class="px-2 py-1 text-xs rounded-full">{{ detail.data.value.device.status || 'No status' }}</span>
           <span v-if="detail.data.value.device.is_computer" class="px-2 py-1 text-xs rounded-full bg-cyan-100 text-cyan-700">Group Leader</span>
           <span v-else-if="detail.data.value.device.parent_device" class="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-700">Member</span>
           <span v-else class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-700">Device</span>
         </div>
       </div>
 
+      <div v-if="saveError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ saveError }}</div>
+
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <div class="rounded-lg border bg-white p-4">
-          <h3 class="text-lg font-medium mb-3">Details</h3>
-          <dl class="space-y-2 text-sm">
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">ID</dt><dd>{{ detail.data.value.device.device_id }}</dd></div>
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Group</dt><dd>{{ detail.data.value.device.device_group }}</dd></div>
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Serial</dt><dd>{{ detail.data.value.device.device_serial || '-' }}</dd></div>
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Location</dt><dd>{{ detail.data.value.device.location_details || detail.data.value.device.location_display || detail.data.value.device.location || '-' }}</dd></div>
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Room</dt><dd>{{ roomLabel }}</dd></div>
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Company</dt><dd>{{ detail.data.value.device.company || '-' }}</dd></div>
-            <div class="flex justify-between py-1 border-b"><dt class="text-gray-600">Group Leader</dt><dd>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-medium">Details</h3>
+            <span v-if="editing" class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">Editing</span>
+          </div>
+
+          <dl v-if="!editing" class="space-y-2 text-sm">
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Inventory Code</dt><dd class="text-right">{{ detail.data.value.device.device_inventory_code || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">ID</dt><dd class="text-right">{{ detail.data.value.device.device_id || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Name</dt><dd class="text-right">{{ detail.data.value.device.device_name || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Manufacturer</dt><dd class="text-right">{{ detail.data.value.device.device_manufacturer || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Model</dt><dd class="text-right">{{ detail.data.value.device.device_manufacturer_model || detail.data.value.device.device_model || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">OS</dt><dd class="text-right">{{ detail.data.value.device.device_os || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Serial</dt><dd class="text-right">{{ detail.data.value.device.device_serial || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Group</dt><dd class="text-right">{{ detail.data.value.device.device_group || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Status</dt><dd class="text-right">{{ detail.data.value.device.status || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Location</dt><dd class="text-right">{{ detail.data.value.device.location_details || detail.data.value.device.location_display || detail.data.value.device.location || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Room</dt><dd class="text-right">{{ roomLabel }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Company</dt><dd class="text-right">{{ detail.data.value.device.company || '-' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Bookable</dt><dd class="text-right">{{ detail.data.value.device.is_bookable ? 'Yes' : 'No' }}</dd></div>
+            <div class="flex justify-between py-1 border-b gap-4"><dt class="text-gray-600">Group Leader</dt><dd class="text-right">
               <span v-if="detail.data.value.device.is_computer" class="px-2 py-0.5 text-xs rounded-full bg-cyan-100 text-cyan-700">Yes</span>
               <span v-else class="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-600">No</span>
             </dd></div>
-            <div v-if="detail.data.value.device.parent_device" class="flex justify-between py-1 border-b">
+            <div v-if="detail.data.value.device.parent_device" class="flex justify-between py-1 border-b gap-4">
               <dt class="text-gray-600">Part of Group</dt>
-              <dd><router-link :to="'/devices/' + detail.data.value.device.parent_device" class="text-blue-600 hover:underline">{{ detail.data.value.device.parent_device }}</router-link></dd>
+              <dd class="text-right"><router-link :to="'/devices/' + detail.data.value.device.parent_device" class="text-blue-600 hover:underline">{{ detail.data.value.device.parent_device }}</router-link></dd>
             </div>
           </dl>
+
+          <form v-else class="space-y-3 text-sm" @submit.prevent="saveEdit">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block">
+                <span class="text-gray-600">Inventory Code *</span>
+                <input v-model="form.device_inventory_code" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+              </label>
+              <label class="block">
+                <span class="text-gray-600">ID</span>
+                <input v-model="form.device_id" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="text-gray-600">Name</span>
+                <input v-model="form.device_name" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Manufacturer</span>
+                <select v-model="form.device_manufacturer" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" @change="onManufacturerChange">
+                  <option value="">-</option>
+                  <option v-for="m in (formOptions.data.value?.manufacturers || [])" :key="m.name" :value="m.name">{{ m.short_name || m.name }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Model</span>
+                <select v-model="form.device_model" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" :disabled="!form.device_manufacturer">
+                  <option value="">-</option>
+                  <option v-for="m in filteredModels" :key="m.name" :value="m.name">{{ m.manufacturer_part_no || m.title || m.name }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-gray-600">OS</span>
+                <input v-model="form.device_os" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Serial</span>
+                <input v-model="form.device_serial" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Group *</span>
+                <select v-model="form.device_group" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                  <option value="" disabled>Select group</option>
+                  <option v-for="g in (formOptions.data.value?.groups || [])" :key="g.name" :value="g.name">{{ g.device_group_name || g.name }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Status</span>
+                <select v-model="form.status" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="">-</option>
+                  <option v-for="s in (formOptions.data.value?.statuses || [])" :key="s.name" :value="s.name">{{ s.title || s.name }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Location</span>
+                <select v-model="form.location" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="">-</option>
+                  <option v-for="l in (formOptions.data.value?.locations || [])" :key="l.name" :value="l.name">{{ locationOptionLabel(l) }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Room</span>
+                <select v-model="form.room" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="">-</option>
+                  <option v-for="r in (formOptions.data.value?.rooms || [])" :key="r.name" :value="r.name">{{ roomOptionLabel(r) }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-gray-600">Company</span>
+                <select v-model="form.company" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="">-</option>
+                  <option v-for="c in (formOptions.data.value?.companies || [])" :key="c.name" :value="c.name">{{ c.naziv || c.name }}</option>
+                </select>
+              </label>
+              <div class="flex items-center gap-6 pt-6">
+                <label class="inline-flex items-center gap-2">
+                  <input v-model="form.is_bookable" type="checkbox" class="rounded" />
+                  <span class="text-gray-700">Bookable</span>
+                </label>
+                <label class="inline-flex items-center gap-2">
+                  <input v-model="form.is_computer" type="checkbox" class="rounded" />
+                  <span class="text-gray-700">Group Leader</span>
+                </label>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500">Model list is filtered by manufacturer. Location details and manufacturer part number are filled automatically on save.</p>
+          </form>
         </div>
 
         <div v-if="detail.data.value.group_members?.length" class="rounded-lg border bg-white p-4">
@@ -206,7 +321,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useFetch, apiPost } from '@/composables/api'
 import QRCodeLabel from '@/components/QRCodeLabel.vue'
@@ -228,7 +343,28 @@ const updatingMaintenance = ref<any>(null)
 const maintenanceLogRef = ref<{ refresh: () => Promise<void> } | null>(null)
 const previewPhoto = ref('')
 
+const editing = ref(false)
+const saving = ref(false)
+const saveError = ref('')
+const form = reactive({
+  device_inventory_code: '',
+  device_id: '',
+  device_name: '',
+  device_manufacturer: '',
+  device_model: '',
+  device_os: '',
+  device_serial: '',
+  device_group: '',
+  is_bookable: false,
+  status: '',
+  location: '',
+  company: '',
+  room: '',
+  is_computer: false,
+})
+
 const detail = useFetch<any>('/api/method/it_oprema2026.api.frontend.get_device_detail', { name: name.value })
+const formOptions = useFetch<any>('/api/method/it_oprema2026.api.frontend.get_device_form_options', undefined, { auto: false })
 
 const locationLog = useFetch<any>('/api/method/it_oprema2026.api.frontend.get_device_location_log', { device: name.value })
 
@@ -237,18 +373,122 @@ const inventoryHistory = useFetch<any[]>('/api/method/it_oprema2026.api.frontend
 const roomLabel = computed(() => {
   const d = detail.data.value?.device
   if (!d?.room) return '-'
-  const name = d.room_name || d.room
-  return d.floorplan ? `${name} (${d.floorplan})` : name
+  const roomName = d.room_name || d.room
+  return d.floorplan ? `${roomName} (${d.floorplan})` : roomName
+})
+
+const filteredModels = computed(() => {
+  const models = formOptions.data.value?.models || []
+  if (!form.device_manufacturer) return []
+  return models.filter((m: any) => m.manufacturer === form.device_manufacturer)
 })
 
 const photos = computed(() => (detail.data.value?.attachments || []).filter((f: any) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.file_name)))
 const attachments = computed(() => (detail.data.value?.attachments || []).filter((f: any) => !/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.file_name)))
 
 watch(name, (newName) => {
+  editing.value = false
+  saveError.value = ''
   detail.fetch({ name: newName })
   locationLog.fetch({ device: newName })
   inventoryHistory.fetch({ device: newName })
 })
+
+function fillFormFromDevice() {
+  const d = detail.data.value?.device || {}
+  form.device_inventory_code = d.device_inventory_code || ''
+  form.device_id = d.device_id || ''
+  form.device_name = d.device_name || ''
+  form.device_manufacturer = d.device_manufacturer || ''
+  form.device_model = d.device_model || ''
+  form.device_os = d.device_os || ''
+  form.device_serial = d.device_serial || ''
+  form.device_group = d.device_group || ''
+  form.is_bookable = !!d.is_bookable
+  form.status = d.status || ''
+  form.location = d.location || ''
+  form.company = d.company || ''
+  form.room = d.room || ''
+  form.is_computer = !!d.is_computer
+}
+
+async function startEdit() {
+  saveError.value = ''
+  fillFormFromDevice()
+  if (!formOptions.data.value) {
+    await formOptions.fetch()
+  }
+  editing.value = true
+}
+
+function cancelEdit() {
+  editing.value = false
+  saveError.value = ''
+  fillFormFromDevice()
+}
+
+function onManufacturerChange() {
+  const models = filteredModels.value
+  if (!models.find((m: any) => m.name === form.device_model)) {
+    form.device_model = ''
+  }
+}
+
+async function saveEdit() {
+  saveError.value = ''
+  saving.value = true
+  try {
+    const res = await apiPost<any>('/api/method/it_oprema2026.api.frontend.update_device', {
+      name: name.value,
+      ...form,
+      is_bookable: form.is_bookable ? 1 : 0,
+      is_computer: form.is_computer ? 1 : 0,
+    })
+    if (!res) {
+      saveError.value = 'Saving failed. Please try again.'
+      return
+    }
+    if (res.exc_type || res.exception || res._server_messages) {
+      saveError.value = extractError(res)
+      return
+    }
+    if (res.ok === false) {
+      saveError.value = res.message || 'Saving failed.'
+      return
+    }
+    await detail.fetch({ name: name.value })
+    editing.value = false
+  } finally {
+    saving.value = false
+  }
+}
+
+function extractError(res: any): string {
+  if (res._server_messages) {
+    try {
+      const msgs = JSON.parse(res._server_messages)
+      if (Array.isArray(msgs) && msgs.length) {
+        const first = typeof msgs[0] === 'string' ? JSON.parse(msgs[0]) : msgs[0]
+        return first?.message || String(msgs[0])
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return res.exception || res.message || 'Saving failed.'
+}
+
+function locationOptionLabel(l: any): string {
+  const num = (l.location_number || '').trim()
+  const nm = (l.location_name || '').trim()
+  if (num && nm) return `${num} - ${nm}`
+  return nm || num || l.name
+}
+
+function roomOptionLabel(r: any): string {
+  const nm = r.room_name || r.name
+  return r.floorplan ? `${nm} (${r.floorplan})` : nm
+}
 
 function goBack() {
   router.push({ name: 'Devices' })
